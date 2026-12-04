@@ -1,0 +1,32 @@
+# Hasil kompilasi C (Object files & Executables)
+*.o
+*.obj
+*.d
+*.exe
+*.out
+*.app
+*.pdb
+*.ilk
+*.idb
+*.so
+*.dll
+*.dylib
+*.a
+*.lib
+a.out
+toko_sejahtera
+
+# Direktori build
+build/
+bin/
+obj/
+*.dSYM/
+
+# Editor, IDE, dan Sistem Operasi
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
