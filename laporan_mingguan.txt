@@ -1,0 +1,31 @@
+
+===== LAPORAN MINGGUAN TOKO SEJAHTERA =====
+Kode     Nama                    H1    H2    H3    H4    H5    H6    H7  Total
+B001     Beras Ramos 5kg          2     0     0     1     0     3     0      6
+B002     Minyak Goreng 1L         3     0     2     0     0     4     0      9
+B003     Gula Pasir 1kg           0     3     0     0     0     4     0      7
+B004     Telur Ayam 1kg           0     2     0     0     3     0     2      7
+B005     Mie Instan Goreng        6     0    10     0     8     0    12     36
+B006     Kopi Bubuk 165g          2     0     0     0     3     0     0      5
+B007     Teh Celup Kotak          0     4     0     0     0     3     0      7
+B008     Susu Kental Manis        0     0     0     3     0     0     2      5
+B009     Garam Dapur 250g         0     0     3     0     0     0     2      5
+B010     Sabun Cuci Piring        0     0     0     4     0     2     0      6
+Total per hari                   13     9    15     8    14    16    18
+
+Pendapatan:
+  Hari 1   : Rp 241000
+  Hari 2   : Rp 134000
+  Hari 3   : Rp 83000
+  Hari 4   : Rp 149500
+  Hari 5   : Rp 157000
+  Hari 6   : Rp 384500
+  Hari 7   : Rp 131000
+  Seminggu : Rp 1280000
+
+Barang terlaris: Mie Instan Goreng (36 unit)
+
+Peringatan stok menipis (stok < 5):
+  - B003 Gula Pasir 1kg (sisa 4)
+  - B006 Kopi Bubuk 165g (sisa 2)
+  - B008 Susu Kental Manis (sisa 3)

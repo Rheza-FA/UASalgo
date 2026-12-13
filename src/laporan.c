@@ -2,20 +2,30 @@
 #include "tipe_data.h"
 #include "laporan.h"
 
+/* Prototipe fungsi bantu internal */
+static void tulisMatriks(FILE *keluaran, const struct Barang daftarBarang[],
+                         int jumlahBarang, int penjualan[][JUMLAH_HARI]);
+static void tulisRingkasan(FILE *keluaran, const struct Barang daftarBarang[],
+                           int jumlahBarang, int penjualan[][JUMLAH_HARI]);
+static void tulisStokMenipis(FILE *keluaran, const struct Barang daftarBarang[],
+                             int jumlahBarang);
+static void tulisLaporan(FILE *keluaran, const struct Barang daftarBarang[],
+                         int jumlahBarang, int penjualan[][JUMLAH_HARI]);
+
 /* ==================== MODUL C: LAPORAN MINGGUAN ==================== */
 
 /*
  * Menghitung total unit terjual dalam seminggu untuk satu barang (penjumlahan baris).
  */
 int hitungTotalPerBarang(int penjualan[][JUMLAH_HARI], int indeksBarang) {
-    /*
-     * TODO (Anggota 3 - Modul C):
-     * Jumlahkan elemen penjualan[indeksBarang][0] sampai penjualan[indeksBarang][JUMLAH_HARI - 1].
-     */
-    (void)penjualan;
-    (void)indeksBarang;
+    int hari;
+    int total = 0;
 
-    return 0;
+    for (hari = 0; hari < JUMLAH_HARI; hari++) {
+        total += penjualan[indeksBarang][hari];
+    }
+
+    return total;
 }
 
 /*
@@ -26,15 +36,14 @@ int hitungTotalUnitPerHari(
     int jumlahBarang,
     int indeksHari
 ) {
-    /*
-     * TODO (Anggota 3 - Modul C):
-     * Jumlahkan elemen penjualan[0][indeksHari] sampai penjualan[jumlahBarang - 1][indeksHari].
-     */
-    (void)penjualan;
-    (void)jumlahBarang;
-    (void)indeksHari;
+    int i;
+    int total = 0;
 
-    return 0;
+    for (i = 0; i < jumlahBarang; i++) {
+        total += penjualan[i][indeksHari];
+    }
+
+    return total;
 }
 
 /*
@@ -46,37 +55,136 @@ int hitungPendapatanPerHari(
     int jumlahBarang,
     int indeksHari
 ) {
-    /*
-     * TODO (Anggota 3 - Modul C):
-     * Hitung akumulasi (penjualan[i][indeksHari] * daftarBarang[i].harga)
-     * untuk seluruh barang i = 0 s.d. jumlahBarang - 1.
-     */
-    (void)daftarBarang;
-    (void)penjualan;
-    (void)jumlahBarang;
-    (void)indeksHari;
+    int i;
+    int pendapatan = 0;
 
-    return 0;
+    for (i = 0; i < jumlahBarang; i++) {
+        pendapatan += penjualan[i][indeksHari] * daftarBarang[i].harga;
+    }
+
+    return pendapatan;
 }
 
 /*
  * Mencari indeks barang dengan total penjualan unit terbanyak dalam seminggu.
+ * Jika ada yang seri, barang pertama yang dipilih. Return -1 jika belum ada penjualan.
  */
 int cariIndeksBarangTerlaris(int penjualan[][JUMLAH_HARI], int jumlahBarang) {
-    /*
-     * TODO (Anggota 3 - Modul C):
-     * 1. Gunakan hitungTotalPerBarang() untuk membandingkan total penjualan tiap barang.
-     * 2. Kembalikan indeks barang dengan unit terjual tertinggi.
-     * 3. Jika jumlahBarang == 0 atau seluruh penjualan masih 0, kembalikan -1.
-     */
-    (void)penjualan;
-    (void)jumlahBarang;
+    int i;
+    int total;
+    int terbanyak = 0;
+    int indeksTerlaris = -1;
 
-    return -1;
+    for (i = 0; i < jumlahBarang; i++) {
+        total = hitungTotalPerBarang(penjualan, i);
+        if (total > terbanyak) {
+            terbanyak = total;
+            indeksTerlaris = i;
+        }
+    }
+
+    return indeksTerlaris;
 }
 
 /*
- * Mengekspor seluruh isi laporan mingguan ke file laporan_mingguan.txt.
+ * Menulis tabel matriks penjualan beserta total per barang dan per hari.
+ */
+static void tulisMatriks(FILE *keluaran, const struct Barang daftarBarang[],
+                         int jumlahBarang, int penjualan[][JUMLAH_HARI]) {
+    int i;
+    int hari;
+
+    fprintf(keluaran, "%-8s %-20s", "Kode", "Nama");
+    for (hari = 0; hari < JUMLAH_HARI; hari++) {
+        fprintf(keluaran, "    H%d", hari + 1);
+    }
+    fprintf(keluaran, "  Total\n");
+
+    for (i = 0; i < jumlahBarang; i++) {
+        fprintf(keluaran, "%-8s %-20.20s", daftarBarang[i].kode, daftarBarang[i].nama);
+        for (hari = 0; hari < JUMLAH_HARI; hari++) {
+            fprintf(keluaran, " %5d", penjualan[i][hari]);
+        }
+        fprintf(keluaran, " %6d\n", hitungTotalPerBarang(penjualan, i));
+    }
+
+    fprintf(keluaran, "%-29s", "Total per hari");
+    for (hari = 0; hari < JUMLAH_HARI; hari++) {
+        fprintf(keluaran, " %5d", hitungTotalUnitPerHari(penjualan, jumlahBarang, hari));
+    }
+    fprintf(keluaran, "\n");
+}
+
+/*
+ * Menulis pendapatan harian, pendapatan seminggu, dan barang terlaris.
+ */
+static void tulisRingkasan(FILE *keluaran, const struct Barang daftarBarang[],
+                           int jumlahBarang, int penjualan[][JUMLAH_HARI]) {
+    int hari;
+    int pendapatan;
+    int totalPendapatan = 0;
+    int indeksTerlaris;
+
+    fprintf(keluaran, "\nPendapatan:\n");
+    for (hari = 0; hari < JUMLAH_HARI; hari++) {
+        pendapatan = hitungPendapatanPerHari(daftarBarang, penjualan, jumlahBarang, hari);
+        totalPendapatan += pendapatan;
+        fprintf(keluaran, "  Hari %d   : Rp %d\n", hari + 1, pendapatan);
+    }
+    fprintf(keluaran, "  Seminggu : Rp %d\n", totalPendapatan);
+
+    indeksTerlaris = cariIndeksBarangTerlaris(penjualan, jumlahBarang);
+    if (indeksTerlaris == -1) {
+        fprintf(keluaran, "\nBarang terlaris: belum ada penjualan\n");
+    } else {
+        fprintf(keluaran, "\nBarang terlaris: %s (%d unit)\n",
+                daftarBarang[indeksTerlaris].nama,
+                hitungTotalPerBarang(penjualan, indeksTerlaris));
+    }
+}
+
+/*
+ * Menulis daftar barang yang stoknya di bawah BATAS_STOK_MENIPIS.
+ */
+static void tulisStokMenipis(FILE *keluaran, const struct Barang daftarBarang[],
+                             int jumlahBarang) {
+    int i;
+    int adaMenipis = 0;
+
+    fprintf(keluaran, "\nPeringatan stok menipis (stok < %d):\n", BATAS_STOK_MENIPIS);
+    for (i = 0; i < jumlahBarang; i++) {
+        if (daftarBarang[i].stok < BATAS_STOK_MENIPIS) {
+            fprintf(keluaran, "  - %s %s (sisa %d)\n", daftarBarang[i].kode,
+                    daftarBarang[i].nama, daftarBarang[i].stok);
+            adaMenipis = 1;
+        }
+    }
+
+    if (!adaMenipis) {
+        fprintf(keluaran, "  Semua stok aman.\n");
+    }
+}
+
+/*
+ * Menulis isi laporan lengkap ke layar (stdout) atau ke file.
+ */
+static void tulisLaporan(FILE *keluaran, const struct Barang daftarBarang[],
+                         int jumlahBarang, int penjualan[][JUMLAH_HARI]) {
+    fprintf(keluaran, "\n===== LAPORAN MINGGUAN TOKO SEJAHTERA =====\n");
+
+    if (jumlahBarang == 0) {
+        fprintf(keluaran, "Belum ada data barang.\n");
+        return;
+    }
+
+    tulisMatriks(keluaran, daftarBarang, jumlahBarang, penjualan);
+    tulisRingkasan(keluaran, daftarBarang, jumlahBarang, penjualan);
+    tulisStokMenipis(keluaran, daftarBarang, jumlahBarang);
+}
+
+/*
+ * Mengekspor seluruh isi laporan mingguan ke file teks.
+ * Return: 1 jika berhasil, 0 jika gagal membuka/menulis file.
  */
 int eksporLaporanMingguan(
     const char *namaFile,
@@ -84,20 +192,21 @@ int eksporLaporanMingguan(
     int jumlahBarang,
     int penjualan[][JUMLAH_HARI]
 ) {
-    /*
-     * TODO (Anggota 3 - Modul C):
-     * 1. Buka namaFile dengan mode "w" dan WAJIB cek if (fp == NULL).
-     * 2. Tulis tabel matriks penjualan, total per barang, total per hari,
-     *    pendapatan per hari & seminggu, barang terlaris, serta daftar
-     *    peringatan stok menipis (stok < BATAS_STOK_MENIPIS).
-     * 3. Tutup file dengan fclose(fp) dan kembalikan 1 jika berhasil (0 jika gagal).
-     */
-    (void)namaFile;
-    (void)daftarBarang;
-    (void)jumlahBarang;
-    (void)penjualan;
+    int gagalTulis;
+    FILE *fp = fopen(namaFile, "w");
 
-    return 0;
+    if (fp == NULL) {
+        return 0;
+    }
+
+    tulisLaporan(fp, daftarBarang, jumlahBarang, penjualan);
+    gagalTulis = ferror(fp);
+
+    if (fclose(fp) != 0 || gagalTulis) {
+        return 0;
+    }
+
+    return 1;
 }
 
 /*
@@ -108,17 +217,11 @@ void tampilkanLaporanMingguan(
     int jumlahBarang,
     int penjualan[][JUMLAH_HARI]
 ) {
-    /*
-     * TODO (Anggota 3 - Modul C):
-     * 1. Tampilkan tabel matriks penjualan (barang x 7 hari) beserta total baris & kolom.
-     * 2. Tampilkan pendapatan per hari dan total pendapatan satu minggu.
-     * 3. Tampilkan barang terlaris menggunakan cariIndeksBarangTerlaris().
-     * 4. Tampilkan peringatan stok menipis untuk barang dengan stok < BATAS_STOK_MENIPIS (5).
-     * 5. Panggil eksporLaporanMingguan(FILE_LAPORAN, daftarBarang, jumlahBarang, penjualan).
-     */
-    (void)daftarBarang;
-    (void)jumlahBarang;
-    (void)penjualan;
+    tulisLaporan(stdout, daftarBarang, jumlahBarang, penjualan);
 
-    printf("[TODO] Fitur Laporan Mingguan belum diimplementasikan.\n");
+    if (eksporLaporanMingguan(FILE_LAPORAN, daftarBarang, jumlahBarang, penjualan)) {
+        printf("\nLaporan disimpan ke %s\n", FILE_LAPORAN);
+    } else {
+        printf("\n[PERINGATAN] Gagal menyimpan laporan ke %s\n", FILE_LAPORAN);
+    }
 }

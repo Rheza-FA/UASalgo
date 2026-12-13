@@ -1,45 +1,86 @@
 #include <stdio.h>
+#include <string.h>
 #include "tipe_data.h"
 #include "util.h"
 #include "barang.h"
 #include "transaksi.h"
 
+/* Kapasitas maksimum baris belanja dalam satu struk transaksi berjalan */
+#define MAX_ITEM_STRUK 100
+
+/* Prototipe fungsi bantu internal */
+static int prosesInputSatuItem(
+    int idTransaksi,
+    int hari,
+    struct Barang daftarBarang[],
+    int jumlahBarang,
+    int penjualan[][JUMLAH_HARI],
+    int *indeksTerpilih,
+    int *jumlahTerbeli
+);
+
 /* ==================== MODUL B: TRANSAKSI PENJUALAN ==================== */
 
 /*
  * Mengambil nomor ID transaksi berikutnya dari file riwayat_transaksi.txt.
+ * Jika file belum ada atau kosong, penomoran dimulai dari 1.
  */
 int ambilIdTransaksiBerikutnya(const char *namaFileRiwayat) {
-    /*
-     * TODO (Anggota 2 - Modul B):
-     * 1. Buka namaFileRiwayat dengan mode "r" dan WAJIB cek if (fp == NULL).
-     * 2. Jika file belum ada atau kosong, kembalikan 1.
-     * 3. Baca setiap baris (idTransaksi;kodeBarang;jumlah;total;hari) untuk
-     *    menemukan idTransaksi terbesar/terakhir, tutup file, lalu return idTerakhir + 1.
-     */
-    (void)namaFileRiwayat;
+    FILE *fp;
+    char baris[UKURAN_BARIS_FILE];
+    int idTerakhir = 0;
+    int idBaris = 0;
 
+    if (namaFileRiwayat == NULL) {
+        return 1;
+    }
+
+    fp = fopen(namaFileRiwayat, "r");
+    if (fp == NULL) {
+        return 1;
+    }
+
+    while (fgets(baris, UKURAN_BARIS_FILE, fp) != NULL) {
+        if (sscanf(baris, "%d;", &idBaris) == 1 && idBaris > idTerakhir) {
+            idTerakhir = idBaris;
+        }
+    }
+
+    fclose(fp);
+    return idTerakhir + 1;
+}
+
+/*
+ * Menulis satu baris catatan struct Transaksi ke file riwayat_transaksi.txt
+ * menggunakan mode append ("a") dengan format: idTransaksi;kodeBarang;jumlah;total;hari
+ */
+int catatRiwayatTransaksi(const char *namaFileRiwayat, struct Transaksi trx) {
+    FILE *fp;
+
+    if (namaFileRiwayat == NULL) {
+        return 0;
+    }
+
+    fp = fopen(namaFileRiwayat, "a");
+    if (fp == NULL) {
+        printf("[ERROR] Gagal membuka file '%s' untuk mencatat riwayat transaksi.\n",
+               namaFileRiwayat);
+        return 0;
+    }
+
+    fprintf(fp, "%d;%s;%d;%d;%d\n",
+            trx.idTransaksi,
+            trx.kodeBarang,
+            trx.jumlah,
+            trx.total,
+            trx.hari);
+
+    fclose(fp);
     return 1;
 }
 
 /*
- * Menulis satu baris catatan struct Transaksi ke file riwayat_transaksi.txt.
- */
-int catatRiwayatTransaksi(const char *namaFileRiwayat, struct Transaksi trx) {
-    /*
-     * TODO (Anggota 2 - Modul B):
-     * 1. Buka namaFileRiwayat dengan mode append ("a") dan WAJIB cek if (fp == NULL).
-     * 2. Tulis satu baris dengan format: idTransaksi;kodeBarang;jumlah;total;hari
-     * 3. Tutup file dengan fclose(fp) dan kembalikan 1 jika berhasil (0 jika gagal).
-     */
-    (void)namaFileRiwayat;
-    (void)trx;
-
-    return 0;
-}
-
-/*
- * Mencetak struk transaksi ke layar serta memproses uang bayar dan kembalian.
+ * Mencetak struk transaksi rapi ke layar serta memvalidasi uang bayar dan kembalian.
  */
 void cetakStrukDanBayar(
     int idTransaksi,
@@ -50,53 +91,158 @@ void cetakStrukDanBayar(
     int banyakItem,
     int totalBelanja
 ) {
-    /*
-     * TODO (Anggota 2 - Modul B):
-     * 1. Tampilkan header struk (ID Transaksi dan Hari ke-n).
-     * 2. Tampilkan daftar barang yang dibeli, jumlah unit, harga satuan, dan subtotal.
-     * 3. Tampilkan total keseluruhan belanja.
-     * 4. Minta input uang bayar menggunakan bacaIntegerAman() dengan batas minimal
-     *    totalBelanja (uangBayar >= totalBelanja).
-     * 5. Hitung kembalian (uangBayar - totalBelanja) dan tampilkan di bagian bawah struk.
-     */
-    (void)idTransaksi;
-    (void)hari;
-    (void)daftarBarang;
-    (void)indeksDibeli;
-    (void)jumlahDibeli;
-    (void)banyakItem;
-    (void)totalBelanja;
+    int i;
+    int indeks;
+    int jumlah;
+    int subtotal;
+    int batasMaksBayar;
+    int uangBayar;
+    int kembalian;
 
-    printf("[TODO] Fitur Cetak Struk dan Pembayaran belum diimplementasikan.\n");
+    printf("\n====================================================================\n");
+    printf("                     STRUK BELANJA TOKO SEJAHTERA                   \n");
+    printf("ID Transaksi : %-20d            Hari ke-%d\n", idTransaksi, hari);
+    printf("--------------------------------------------------------------------\n");
+    printf("%-8s %-26s %10s %6s %12s\n",
+           "Kode", "Nama Barang", "Harga", "Jml", "Subtotal");
+    printf("--------------------------------------------------------------------\n");
+
+    for (i = 0; i < banyakItem; i++) {
+        indeks = indeksDibeli[i];
+        jumlah = jumlahDibeli[i];
+        subtotal = daftarBarang[indeks].harga * jumlah;
+        printf("%-8s %-26.26s %10d %6d %12d\n",
+               daftarBarang[indeks].kode,
+               daftarBarang[indeks].nama,
+               daftarBarang[indeks].harga,
+               jumlah,
+               subtotal);
+    }
+
+    printf("--------------------------------------------------------------------\n");
+    printf("%-52s Rp %10d\n", "TOTAL BELANJA", totalBelanja);
+    printf("====================================================================\n");
+
+    batasMaksBayar = (totalBelanja > MAX_UANG_BAYAR) ? totalBelanja : MAX_UANG_BAYAR;
+    do {
+        uangBayar = bacaIntegerAman("Masukkan uang bayar (Rp): ", 0, batasMaksBayar);
+        if (uangBayar < totalBelanja) {
+            printf("[PERINGATAN] Uang bayar kurang! Minimal pembayaran Rp %d.\n",
+                   totalBelanja);
+        }
+    } while (uangBayar < totalBelanja && !feof(stdin));
+
+    kembalian = (uangBayar >= totalBelanja) ? (uangBayar - totalBelanja) : 0;
+    printf("--------------------------------------------------------------------\n");
+    printf("%-52s Rp %10d\n", "Uang Bayar", uangBayar);
+    printf("%-52s Rp %10d\n", "Kembalian", kembalian);
+    printf("====================================================================\n");
 }
 
 /*
- * Menjalankan proses utama transaksi penjualan kasir.
+ * Memproses input satu item barang pada transaksi aktif:
+ * memvalidasi kode & stok, memperbarui stok & matriks, serta menulis riwayat.
+ * Return: 1 jika barang valid dan berhasil diproses, 0 jika ditolak.
+ */
+static int prosesInputSatuItem(
+    int idTransaksi,
+    int hari,
+    struct Barang daftarBarang[],
+    int jumlahBarang,
+    int penjualan[][JUMLAH_HARI],
+    int *indeksTerpilih,
+    int *jumlahTerbeli
+) {
+    char kodeInput[PANJANG_KODE];
+    int indeks;
+    int jumlahBeli;
+    int subtotal;
+    struct Transaksi trx;
+
+    printf("Masukkan kode barang: ");
+    bacaStringAman(kodeInput, PANJANG_KODE);
+
+    indeks = cariIndeksBarang(daftarBarang, jumlahBarang, kodeInput);
+    if (indeks == -1) {
+        printf("[PERINGATAN] Barang dengan kode '%s' tidak ditemukan.\n", kodeInput);
+        return 0;
+    }
+
+    jumlahBeli = bacaIntegerAman("Masukkan jumlah beli: ", 1, MAX_STOK);
+    if (jumlahBeli > daftarBarang[indeks].stok) {
+        printf("[PERINGATAN] Stok '%s' tidak mencukupi (sisa stok: %d). Barang tidak diproses.\n",
+               daftarBarang[indeks].nama,
+               daftarBarang[indeks].stok);
+        return 0;
+    }
+
+    subtotal = daftarBarang[indeks].harga * jumlahBeli;
+    daftarBarang[indeks].stok -= jumlahBeli;
+    penjualan[indeks][hari - 1] += jumlahBeli;
+
+    trx.idTransaksi = idTransaksi;
+    strcpy(trx.kodeBarang, daftarBarang[indeks].kode);
+    trx.jumlah = jumlahBeli;
+    trx.total = subtotal;
+    trx.hari = hari;
+    catatRiwayatTransaksi(FILE_RIWAYAT, trx);
+
+    *indeksTerpilih = indeks;
+    *jumlahTerbeli = jumlahBeli;
+    printf("[INFO] %s x%d (Subtotal Rp %d) berhasil ditambahkan.\n",
+           daftarBarang[indeks].nama,
+           jumlahBeli,
+           subtotal);
+    return 1;
+}
+
+/*
+ * Menjalankan alur utama transaksi penjualan kasir.
  */
 void prosesTransaksiPenjualan(
     struct Barang daftarBarang[],
     int jumlahBarang,
     int penjualan[][JUMLAH_HARI]
 ) {
-    /*
-     * TODO (Anggota 2 - Modul B):
-     * 1. Cek jika jumlahBarang == 0, tampilkan peringatan bahwa stok barang masih kosong.
-     * 2. Minta input hari transaksi (1 sampai JUMLAH_HARI) memakai bacaIntegerAman().
-     * 3. Ambil idTransaksi baru via ambilIdTransaksiBerikutnya(FILE_RIWAYAT).
-     * 4. Lakukan perulangan input item belanja:
-     *    - Cari barang dengan cariIndeksBarang().
-     *    - Minta jumlah beli (> 0).
-     *    - Cek ketersediaan stok: jika stok tidak mencukupi, tampilkan peringatan
-     *      dan item tersebut tidak diproses.
-     *    - Jika valid: kurangi daftarBarang[indeks].stok, tambahkan ke
-     *      penjualan[indeks][hari - 1], isi struct Transaksi sementara, dan
-     *      panggil catatRiwayatTransaksi(FILE_RIWAYAT, trx).
-     *    - Tanyakan "Tambah barang lagi? (y/n): " memakai bacaKonfirmasi().
-     * 5. Jika minimal ada 1 barang valid yang dibeli, panggil cetakStrukDanBayar().
-     */
-    (void)daftarBarang;
-    (void)jumlahBarang;
-    (void)penjualan;
+    int hari;
+    int idTransaksi;
+    int indeksDibeli[MAX_ITEM_STRUK];
+    int jumlahDibeli[MAX_ITEM_STRUK];
+    int banyakItem = 0;
+    int totalBelanja = 0;
+    int lanjutTambah = 1;
+    int indeksItem = 0;
+    int jumlahItem = 0;
 
-    printf("[TODO] Fitur Transaksi Penjualan belum diimplementasikan.\n");
+    if (jumlahBarang <= 0) {
+        printf("[PERINGATAN] Belum ada barang di inventori. Tambahkan barang terlebih dahulu.\n");
+        return;
+    }
+
+    printf("\n--- TRANSAKSI PENJUALAN ---\n");
+    tampilkanSemuaBarang(daftarBarang, jumlahBarang);
+
+    hari = bacaIntegerAman("Masukkan hari transaksi (1-7): ", 1, JUMLAH_HARI);
+    idTransaksi = ambilIdTransaksiBerikutnya(FILE_RIWAYAT);
+
+    while (lanjutTambah && banyakItem < MAX_ITEM_STRUK) {
+        if (prosesInputSatuItem(idTransaksi, hari, daftarBarang, jumlahBarang,
+                                penjualan, &indeksItem, &jumlahItem)) {
+            indeksDibeli[banyakItem] = indeksItem;
+            jumlahDibeli[banyakItem] = jumlahItem;
+            totalBelanja += daftarBarang[indeksItem].harga * jumlahItem;
+            banyakItem++;
+        }
+
+        if (banyakItem < MAX_ITEM_STRUK) {
+            lanjutTambah = bacaKonfirmasi("Tambah barang lagi? (y/n): ");
+        }
+    }
+
+    if (banyakItem > 0) {
+        cetakStrukDanBayar(idTransaksi, hari, daftarBarang,
+                           indeksDibeli, jumlahDibeli, banyakItem, totalBelanja);
+    } else {
+        printf("[INFO] Tidak ada barang yang diproses pada transaksi ini.\n");
+    }
 }
